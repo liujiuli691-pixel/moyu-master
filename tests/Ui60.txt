@@ -1,0 +1,41 @@
+﻿using System;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+using System.Drawing;
+using System.Diagnostics;
+namespace Tide {
+partial class App {
+ static void Ready51(Func<bool> until,string label){
+  var watch=Stopwatch.StartNew();
+  do{Application.DoEvents();if(until()){Console.WriteLine("PASS "+label);return;}Thread.Sleep(12);}while(watch.Elapsed.TotalSeconds<54);
+  throw new Exception(label);
+ }
+ [STAThread] public static int UiMain(){
+  SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Art.Init();
+  using(var host=new App(true))using(var guest=new App(true)){
+   try{
+    host.p=new Player{Nickname="测试海湾",Area=29};guest.p=new Player{Nickname="测试飞鱼",Area=0};
+    var w=Screen.PrimaryScreen.WorkingArea;
+    host.Place(new Point(w.Left+330,w.Bottom-230),w);guest.Place(new Point(w.Right-500,w.Bottom-230),w);
+    host.OpenMenu(7);host.StopOutside();host.Shot31(".","cloud-lobby");
+    host.Press(new Point(98,218));Ready51(()=>host.room!=null&&host.room.Online&&!host.joining,"desktop Create button");
+    guest.OpenMenu(7);guest.StopOutside();guest.Press(new Point(263,218));
+    Ready51(()=>guest.edit!=null&&guest.typingJoin,"invite input button");
+    guest.input.Text="123";guest.edit.AcceptButton.PerformClick();Ready51(()=>guest.edit!=null&&guest.room==null,"invalid input stays editable");
+    guest.input.Text=host.room.Invite.ToLowerInvariant();guest.edit.AcceptButton.PerformClick();
+    Ready51(()=>host.ChatReady()&&guest.ChatReady()&&guest.p.Area==29&&guest.contacts[0]!=null&&host.contacts[1]!=null,"join through invite field and follow host");
+    host.Press(new Point(443,389));host.input.Text="测试水域消息";host.edit.AcceptButton.PerformClick();
+    Ready51(()=>guest.history.Any(h=>h.Contains("测试水域消息"))&&host.sentLines.Count==0,"room chat through actual input and sender ack");
+    guest.SendLanding(new Catch{Id=2399,Grams=47730000,Form=4});
+    Ready51(()=>host.session.Count[1]==1&&host.session.Weight[1]==47730000&&guest.session.Weight[1]==47730000&&host.history.Any(line=>line.Contains("月影冷涡归墟龙鱼")),"live game landing and kilogram ledger");
+    host.SendLanding(new Catch{Id=2399,Grams=12000000,Form=0});Ready51(()=>host.p.StampCount()==1&&guest.p.StampCount()==1,"both players receive a co-catch");host.Travel(0);Ready51(()=>guest.p.Area==0,"host changes water");
+    guest.LeaveRoom();Ready51(()=>guest.p.Area==0&&host.seats.Count==1,"return to own water and free seat");
+    return 0;
+   }catch(Exception e){Console.WriteLine("FAIL "+e.Message+" "+host.status+" "+guest.status);return 1;}
+   finally{host.LeaveRoom();guest.LeaveRoom();}
+  }
+ }
+}
+class Run51{[STAThread] public static int Main(){return App.UiMain();}}
+}

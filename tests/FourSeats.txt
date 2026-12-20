@@ -1,0 +1,36 @@
+﻿using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Threading;
+namespace Tide {
+class FourSeats {
+ static void Wait(Func<bool> until,string label){
+  if(!SpinWait.SpinUntil(until,54000))throw new Exception(label);
+  Console.WriteLine("PASS "+label);
+ }
+ public static int Main(){
+  var group=Enumerable.Range(0,6).Select(i=>new Room()).ToArray();
+  var logs=group.Select(x=>new ConcurrentQueue<string>()).ToArray();
+  try{
+   for(int n=0;n<6;n++){
+    var q=logs[n];group[n].Receive=q.Enqueue;group[n].Failed=s=>q.Enqueue("ERR "+s);group[n].SetName("Test"+n);
+   }
+   var owner=group[0];owner.Internet(null);Wait(()=>logs[0].Contains("JOIN|0"),"host");
+   for(int n=1;n<4;n++){
+    group[n].Internet(owner.Invite);
+    Wait(()=>logs[n].Contains("JOIN|"+n)&&logs[0].Contains("JOIN|"+n),"join seat "+n);
+   }
+   Wait(()=>logs.Take(4).All(q=>q.Contains("NAMES|Test0|Test1|Test2|Test3")),"four-way names");
+   group[4].Internet(owner.Invite);
+   Wait(()=>logs[4].Any(s=>s.StartsWith("ERR")&&s.Contains("满")),"full room refused");
+   group[3].Send("CHAT|小鱼上钩");Wait(()=>logs.Take(4).All(q=>q.Contains("MSG|3|CHAT|小鱼上钩")),"four-way chat");
+   group[2].Dispose();Wait(()=>logs[0].Contains("EXIT|2"),"vacate seat");
+   group[5].Internet(owner.Invite);
+   Wait(()=>logs[5].Contains("JOIN|2")&&logs[0].Contains("NAMES|Test0|Test1|Test5|Test3"),"new guest reuses correct seat");
+   group[5].Send("GET|2399|12000000|2");Wait(()=>logs[1].Contains("MSG|2|GET|2399|12000000|2"),"new occupant landing");
+   return 0;
+  }catch(Exception e){Console.WriteLine("FAIL "+e.Message);return 1;}
+  finally{foreach(Room r in group)r.Dispose();Thread.Sleep(500);}
+ }
+}
+}

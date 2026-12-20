@@ -1,0 +1,5 @@
+Kitten meows by Luke100000 (2019), CC0 1.0
+https://freesound.org/people/Luke100000/sounds/476918/
+https://creativecommons.org/publicdomain/zero/1.0/
+Source recording of an eight-week-old kitten. Trimmed, gently filtered, normalized, fades. Original pitch.
+Clip extraction windows (seconds) [(4.88, 5.42), (35.47, 36.16), (12.34, 13.02), (15.94, 16.56), (5.96, 6.6), (25.64, 26.34)]

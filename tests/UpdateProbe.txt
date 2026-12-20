@@ -1,0 +1,44 @@
+﻿using System;
+using System.IO;
+using System.Windows.Forms;
+using System.Threading;
+using System.Diagnostics;
+
+#if FIXTURE
+[assembly:System.Reflection.AssemblyFileVersion(
+#if NEXT
+ "0.6.2.0"
+#else
+ "0.6.1.0"
+#endif
+)]
+#endif
+namespace Tide {
+class UpdateProbe {
+ static int Main(string[] args){
+  try{
+#if FIXTURE
+   string root=AppDomain.CurrentDomain.BaseDirectory;
+   if(args.Length>0&&args[0]=="--install")return GameInstaller.Install(args);
+   if(args.Length>0&&args[0]=="--updated"){
+    if(File.Exists(Path.Combine(root,"fail-test")))return 1;
+    GameInstaller.ReadySignal(args[1]);Thread.Sleep(950);File.WriteAllText("ready","ok");return 0;
+   }
+   if(args.Length>0&&args[0]=="--recovered"){File.WriteAllText("back","ok");return 0;}
+   var local=new UpdateFeed(root);var next=local.Latest();bool small;
+   byte[] data=local.Download(next,Application.ExecutablePath,null,out small);
+   GameInstaller.Prepare(next,root,data);
+   GameInstaller.HandOff(root,"");return 0;
+#else
+   var feed=new UpdateFeed(args[0]);var entry=feed.Latest();
+   if(entry==null)throw new Exception("missing update");
+   bool delta;byte[] file=feed.Download(entry,args[1],null,out delta);
+   if(Release.Digest(file)!=Release.Digest(File.ReadAllBytes(args[2])))throw new Exception("file mismatch");
+   entry.VerifyFile(args[2]);
+   if(delta!=(args[3]=="delta"))throw new Exception("unexpected download type");
+   Console.WriteLine("PASS {0} {1} {2} bytes {3}",feed.Offline?"local":"GitHub",entry.Version,file.Length,delta?"delta":"full");return 0;
+#endif
+  }catch(Exception e){Console.WriteLine("FAIL "+e.GetType().Name+" "+e.Message);return 1;}
+ }
+}
+}

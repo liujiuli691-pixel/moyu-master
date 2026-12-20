@@ -1,0 +1,41 @@
+﻿using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Threading;
+namespace Tide {
+class OnlineCheck {
+ static void Must(bool condition,string name){if(!condition)throw new Exception(name);Console.WriteLine("PASS "+name);}
+ static void Wait(Func<bool> condition,string name){Must(SpinWait.SpinUntil(condition,54000),name);}
+ static ConcurrentQueue<string> Prepare(Room r,string label){
+  var queue=new ConcurrentQueue<string>();r.Receive=queue.Enqueue;r.Failed=delegate(string message){queue.Enqueue("ERROR "+message);Console.WriteLine("NOTICE "+label+" "+message);};r.SetName(label);return queue;
+ }
+ public static int Main(string[] args){
+  try{
+   string server=args.Length==2?args[1]:Room.Endpoint;
+   using(var host=new Room())using(var guest=new Room())using(var other=new Room()){
+    var a=Prepare(host,"TestA");var b=Prepare(guest,"TestB");var z=Prepare(other,"TestC");
+    Must(Room.ShortCode("abcd efgh-jkMn Pqrs")=="ABCDEFGHJKMNPQRS"&&!Room.IsOnlineCode("12345")&&!Room.IsOnlineCode("ws://invalid.example"),"invite parser");
+    host.OpenCloud(null,server);Wait(()=>a.Contains("JOIN|0"),"create room");
+    string code=host.Invite;Must(code.Length==19&&Room.IsOnlineCode(code),"copyable code");
+    guest.OpenCloud(code.ToLowerInvariant(),server);
+    Wait(()=>b.Contains("JOIN|0")&&b.Contains("JOIN|1")&&a.Contains("JOIN|1"),"join and assign seat");
+    Wait(()=>b.Contains("NAMES|TestA|TestB||"),"nicknames");
+    host.Send("AREA|29");guest.Send("BITE");guest.Send("GET|2399|47730000|4");host.Send("CHAT|水面测试");
+    guest.Send("CHAT|同钓测试");guest.Send("WEEK|"+Player.WeekKey()+"|120|750");
+    guest.Send("RACK|2399,47730000,4");
+    Wait(()=>b.Contains("MSG|0|AREA|29")&&a.Contains("MSG|1|BITE")&&a.Contains("MSG|1|GET|2399|47730000|4")&&b.Contains("SCORE|0|47730000|0|0"),"area, bite, moon catch and score");
+    Wait(()=>a.Contains("MSG|1|CHAT|同钓测试")&&b.Contains("MSG|0|CHAT|水面测试")&&b.Contains("MSG|1|CHAT|同钓测试")&&a.Contains("MSG|1|RACK|2399,47730000,4")&&a.Any(s=>s.Contains("|WEEK|")),"Chinese messages, sender echo, trophies, weekly scores");
+    other.OpenCloud(null,server);Wait(()=>z.Contains("JOIN|0"),"second room");
+    guest.InterruptForTest();Wait(()=>b.Contains("BACK"),"guest automatic reconnect");
+    guest.Send("CHAT|测试重连");Wait(()=>a.Contains("MSG|1|CHAT|测试重连")&&b.Contains("MSG|1|CHAT|测试重连"),"guest keeps original seat");
+    host.InterruptForTest();Wait(()=>a.Contains("BACK"),"host automatic reconnect");
+    host.Send("AREA|5");Wait(()=>b.Contains("MSG|0|AREA|5"),"room survives reconnect");
+    Must(!z.Any(s=>s.StartsWith("MSG|")),"independent room");
+    host.Dispose();Wait(()=>b.Any(s=>s.StartsWith("ERROR")&&s.Contains("解散")),"host disbands");
+    using(var stale=new Room()){var c=Prepare(stale,"TestD");stale.OpenCloud(code,server);Wait(()=>c.Any(s=>s.StartsWith("ERROR")&&s.Contains("失效")),"invalid invitation");}
+   }
+   return 0;
+  }catch(Exception e){Console.WriteLine("FAIL "+e.Message);return 1;}
+ }
+}
+}

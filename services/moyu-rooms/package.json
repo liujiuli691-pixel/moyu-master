@@ -1,0 +1,1 @@
+{"name":"moyu-rooms","version":"0.5.1","private":true,"type":"commonjs","scripts":{"start":"node server.cjs"},"dependencies":{"ws":"8.23.3"}}

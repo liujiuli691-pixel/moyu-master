@@ -1,0 +1,26 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Xml.Serialization;
+namespace Tide {
+class Migration {
+ static void Must(bool ok,string why){if(!ok)throw new Exception(why);Console.WriteLine("PASS "+why);}
+ static int Main(string[] args){
+  try{
+   var src=args[0];string dest=args[1];
+   Player old;
+   using(var f=File.OpenRead(src))old=(Player)new XmlSerializer(typeof(Player)).Deserialize(f);
+   var s=new Saves(dest);File.Copy(src,s.FileName);
+   var next=s.Read();s.Write(next);var back=s.Read();
+   Must(back.Valid()&&back.Count.Length==2400&&back.Record.Length==2400&&back.WeekBest.Length==2400,"migration and new save readable");
+   Must(back.Tag==old.Tag&&back.Nickname==old.Nickname&&back.Coins==old.Coins&&back.Total==old.Total&&back.Grams==old.Grams&&back.XP==old.XP&&back.Area==old.Area,"identity wallet weight area and XP unchanged");
+   foreach(string name in new[]{"Count","Study","Morph","Record","WeekBest","Gear","Badges","Equipped","FindCount"}){
+    var field=typeof(Player).GetField(name);var before=(int[])field.GetValue(old);var after=(int[])field.GetValue(back);
+    Must(after.Take(before.Length).SequenceEqual(before)&&after.Skip(before.Length).All(v=>v==0),"unchanged prefix and zero padding "+name);
+   }
+   Must(back.Bag.Select(c=>c.Id+"/"+c.Grams+"/"+c.Form+"/"+c.Value+"/"+c.Curio+"/"+c.Locked).SequenceEqual(old.Bag.Select(c=>c.Id+"/"+c.Grams+"/"+c.Form+"/"+c.Value+"/"+c.Curio+"/"+c.Locked))&&back.Items.Count==old.Items.Count&&back.Buddies.Count==old.Buddies.Count,"bag equipment and buddies retained");
+   return 0;
+  }catch(Exception e){Console.WriteLine(e.Message);return 1;}
+ }
+}
+}

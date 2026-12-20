@@ -1,0 +1,63 @@
+﻿using System;
+using System.Linq;
+using System.IO;
+using System.Drawing;
+using System.Windows.Forms;
+namespace Tide {
+partial class App {
+ int renders,conflicts;
+ void InspectPage(string output,string label,bool save){
+  using(var sheet=PaintMenu()){
+   if(sheet.Width!=W||sheet.Height!=H||hits.Count<8)throw new Exception("Incomplete "+label);
+   if(save)sheet.Save(Path.Combine(output,label+".png"));
+   var bounds=new Rectangle(0,0,W,H);
+   for(int i=0;i<hits.Count;i++){
+    var box=hits[i].Box;
+    if(!bounds.Contains(box)||box.Width<1||box.Height<1)throw new Exception("outside "+label+box);
+    for(int k=0;k<i;k++){
+     var both=Rectangle.Intersect(box,hits[k].Box);
+     if(both.Width>3&&both.Height>3&&conflicts++<20)Console.WriteLine("CHECK "+label+" "+box+" with "+hits[k].Box);
+    }
+   }
+   renders++;
+  }
+ }
+ internal static void PageTest(string output){
+  Directory.CreateDirectory(output);SetProcessDPIAware();Application.EnableVisualStyles();
+  Application.SetCompatibleTextRenderingDefault(false);Art.Init();
+  using(var game=new App(true)){game.InspectAll(output);}
+ }
+ void InspectAll(string output){
+  p=new Player{Nickname="海盐",ManualUpdates=true};Reposition();open=true;Go(0);
+  Practice(true);FullTour();timer.Stop();StopOutside();
+  for(int i=0;i<32;i++){
+   if(i==14)OpenOfferList();else if(i==12)Offer(p.Bag.First(f=>f.Value>0&&!f.Odd),1);
+   else{if(i==13)ClearDeal();Go(i);}
+   if(tab!=i)throw new Exception("wrong page "+i);
+   InspectPage(output,"tab"+i,true);
+  }
+  for(int a=0;a<30;a++){
+   detailWater=a;Go(28);InspectPage(output,"water"+a,false);
+   PreviewGarden(a);InspectPage(output,"garden"+a,false);
+   for(int j=0;j<80;j+=4){
+    int id=Sea.Pool[a][j];FocusOn(id);InspectPage(output,"atlas"+id,false);
+    if(selected!=id||!Choices().Contains(id))throw new Exception("wrong selection "+id);
+   }
+  }
+  foreach(int scale in new[]{20,62,100,150})foreach(bool left in new[]{false,true}){
+   p.Left=left;p.Zoom=scale;
+   foreach(bool action in new[]{true,false}){
+    bite=action;
+    using(var image=Sprite(false))using(var layer=Sprite(true)){
+     if(image.Width!=layer.Width||image.Height!=layer.Height||image.Width==0)throw new Exception("sprite");
+    }
+   }
+  }
+  Console.WriteLine("PASS "+renders+" views, 16 left/right and scale states. Intersecting control pairs "+conflicts);
+  LeaveRoom();CloseMenu();timer.Stop();
+ }
+}
+class PageWalk{[STAThread]public static int Main(string[] args){
+ try{App.PageTest(args[0]);return 0;}catch(Exception e){Console.WriteLine("FAIL "+e);return 1;}
+}}
+}

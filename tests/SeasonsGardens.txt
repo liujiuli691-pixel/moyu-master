@@ -1,0 +1,50 @@
+﻿using System;
+using System.Linq;
+using System.IO;
+using System.Text;
+namespace Tide {
+class SeasonRunner {
+ static void Run(int pulls,int seed,StringBuilder report){
+  Player p=new Player();Random r=new Random(seed);string label;
+  long revenue=0,expense=0,grants=0;int boxes=0,land=0,reach=0;int[] unlock=new int[30];
+  for(int day=1;day<=730;day++){
+   for(int i=0;i<pulls;i++){
+    int latest=Sea.Need.Count(z=>p.Total>=z)-1;
+    if(latest>reach){reach=latest;unlock[reach]=day;}
+    if(p.Found<2400&&(p.Target<0||!p.Tracking())){
+     int start=r.Next(3)==0?latest:r.Next(latest+1);
+     p.Area=start;
+     for(int it=0;it<=latest;it++){
+      int id=p.NextTarget(p.Area);
+      if(p.CanLand(id)&&p.Count[id]==0){p.Target=id;break;}
+      p.Area=(p.Area+1)%(latest+1);
+     }
+    }
+    p.Bait=p.Coins>650&&p.Target>=0?Sea.Favorite(p.Target):0;
+    expense+=Sea.BaitCost[p.Bait];
+    if(p.Total>=3&&r.Next(100)<7)p.Salvage(r.Next(10000));else p.Reel(r,out label);
+    if(p.Total>4)p.Decorated=true;
+    revenue+=p.Sale();
+    for(int j=0;j<8;j++)if(p.Claim(j))grants+=Player.Bounty[j];
+    if(p.RewardAt(p.Area))p.ClaimArea(p.Area);
+   }
+   int before=p.Coins;
+   for(int level=2;level<=12;level++)for(int part=0;part<5;part++)
+    if(p.Gear[part]<level&&p.Cost(part)+300<=p.Coins)p.Upgrade(part);
+   if(p.Power>=5&&p.Coins>4000)for(int part=0;part<4;part++)if(p.LabCost(part)+1800<=p.Coins)p.ImproveBait(part);
+   if(day%5==0&&p.Coins>6400){var item=p.Box(2,0,r,false);if(item!=null)boxes++;}
+   if(p.Power==12&&p.Coins>100000)for(int a=0;a<30;a++)if(p.Landscape(a))break;
+   expense+=before-p.Coins;
+   if(p.Coins!=revenue+grants-expense||!p.Valid()||p.Total<land)throw new Exception("ledger "+day);
+   land=p.Total;
+   if(day==30||day==90||day==180||day==365||day==730)
+    report.AppendLine(string.Join(",",pulls,seed,day,p.Total,p.Lost,p.Salvaged,p.Found,p.CoreCount,reach+1,p.Power,p.BaitSkill.Sum(),boxes,Enumerable.Range(0,30).Count(p.GardenOwned),revenue,grants,expense,p.Coins));
+  }
+ }
+ public static int Main(string[] args){
+  var report=new StringBuilder("日提竿数,随机种子,天数,亲钓,脱钩,奇物事件,总图鉴,原生,水域,承重档,鱼饵升级,开箱数,造景,渔获收入,旅程奖励,总支出,余额\n");
+  foreach(int pulls in new[]{6,15,40})foreach(int seed in new[]{42,561,1528})Run(pulls,seed,report);
+  File.WriteAllText(args[0],report.ToString(),new UTF8Encoding(true));Console.WriteLine("PASS 9 x 730, daily reconciliations and valid saves");return 0;
+ }
+}
+}
